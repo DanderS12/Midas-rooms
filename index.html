@@ -855,14 +855,27 @@ function arcadeAdmin(container){
   container.appendChild(list);container.appendChild(add);container.appendChild(save);container.appendChild(status);render();
 }
 
+var DRINKS=[
+  {id:'tide',name:'Ocean Sapphire',effect:'Rolling ocean waves',color:'#39cbff'},
+  {id:'fizz',name:'Midas Fizz',effect:'Golden mist',color:'#f1c35f'},
+  {id:'pearl',name:'Moonlit Pearl',effect:'Underwater dream blur',color:'#c5b4ff'},
+  {id:'reef',name:'Coral Kiss',effect:'Coral ripple drift',color:'#ff8fb6'},
+  {id:'abyss',name:'Deep Blue Royale',effect:'Deep-sea lens warp',color:'#458aff'}
+];
 var drinkTimer=null;
-function resetDrink(){clearTimeout(drinkTimer);drinkTimer=null;document.body.classList.remove('drink-tide','drink-fizz');var reset=document.getElementById('drink-reset');if(reset)reset.hidden=true;}
+function resetDrink(){clearTimeout(drinkTimer);drinkTimer=null;DRINKS.forEach(function(drink){document.body.classList.remove('drink-'+drink.id);});document.querySelectorAll('.digital-drink').forEach(function(button){button.classList.remove('sipping');button.setAttribute('aria-pressed','false');});var reset=document.getElementById('drink-reset');if(reset)reset.hidden=true;var note=document.getElementById('drink-status');if(note)note.textContent='Digital drinks only. Choose a drink for a brief effect.';}
 function sipDrink(kind){
-  resetDrink();var reset=document.getElementById('drink-reset');if(reset)reset.hidden=false;
-  if(!matchMedia('(prefers-reduced-motion:reduce)').matches&&!document.body.classList.contains('reduce-effects'))document.body.classList.add(kind==='tide'?'drink-tide':'drink-fizz');
-  var note=document.getElementById('drink-status');if(note)note.textContent='Digital '+(kind==='tide'?'Ocean Sapphire':'Midas Fizz')+' served. Effect ends in 4 seconds.';
-  drinkTimer=setTimeout(resetDrink,4000);
+  resetDrink();var drink=DRINKS.find(function(d){return d.id===kind;});if(!drink)return;
+  var reduced=matchMedia('(prefers-reduced-motion:reduce)').matches||document.body.classList.contains('reduce-effects');
+  var reset=document.getElementById('drink-reset');if(reset)reset.hidden=false;
+  if(!reduced)document.body.classList.add('drink-'+kind);
+  var button=document.querySelector('.digital-drink.'+kind);if(button){button.classList.add('sipping');button.setAttribute('aria-pressed','true');}
+  var note=document.getElementById('drink-status');if(note)note.textContent=drink.name+' served. '+(reduced?'Screen effects are disabled by Reduce effects.':drink.effect+' ends in 5 seconds.');
+  drinkTimer=setTimeout(resetDrink,5000);
 }
+addEventListener('effects-preference',function(){if(document.body.classList.contains('reduce-effects'))resetDrink();});
+matchMedia('(prefers-reduced-motion:reduce)').addEventListener('change',function(e){if(e.matches)resetDrink();});
+document.addEventListener('visibilitychange',function(){if(document.hidden)resetDrink();});
 var pageMusicUnsub=null,pageMusicURL=null,musicRouteVersion=0;
 function applyPageMusic(routeName){
   musicRouteVersion++;var version=musicRouteVersion;
@@ -891,14 +904,20 @@ function pageMusicAdmin(container){
 function pCassie(){
   view.appendChild(h('section',{'class':'cassie-lounge'+(loungeArrival?' entering':''),'aria-label':"Sapphire's Lounge"},[
     h('div',{'class':'lounge-web','aria-hidden':'true'}),h('div',{'class':'lounge-web right','aria-hidden':'true'}),
-    h('p',{'class':'lounge-kicker',text:'Sapphire tides · golden nights'}),h('h2',{text:"Sapphire's Lounge"}),
+    h('p',{'class':'lounge-kicker',text:'Sapphire tides · golden nights'}),h('div',{'class':'sapphire-title'},[h('span',{'class':'title-waterfall','aria-hidden':'true'}),h('h2',{'aria-label':"Sapphire's Lounge"},[h('span',{'aria-hidden':'true',text:"Sapphire's L"}),h('span',{'class':'sapphire-apple','aria-hidden':'true'},[h('span',{'class':'apple-leaf'}),h('span',{'class':'apple-flame'})]),h('span',{'aria-hidden':'true',text:'unge'})]),h('span',{'class':'title-waterfall right','aria-hidden':'true'})]),
     h('p',{text:'Blue ocean light, a touch of gold, and a place to unwind. Welcome to Sapphire’s Lounge.'}),
     h('p',{text:'Settle in, choose your music, and join the conversation.'}),
     h('a',{'class':'btn',href:'#chat',text:'Join Live Chat'}),h('a',{'class':'btn',href:'#dm',text:'Private Messages'}),h('a',{'class':'btn',href:'#settings',text:'Choose music & effects'})
   ]));
   var lounge=view.querySelector('.cassie-lounge'),drinks=h('div',{'class':'digital-drinks','aria-label':'Digital lounge drinks'});
-  [['tide','Ocean Sapphire','🌊'],['fizz','Midas Fizz','♛']].forEach(function(item){var button=h('button',{type:'button','class':'digital-drink '+item[0],'aria-label':item[1],onclick:function(){sipDrink(item[0]);button.classList.remove('sipping');void button.offsetWidth;button.classList.add('sipping');}},[h('span',{'class':'drink-glass','aria-hidden':'true',text:item[2]}),h('span',{text:item[1]})]);drinks.appendChild(button);});
-  lounge.appendChild(drinks);lounge.appendChild(h('p',{id:'drink-status',role:'status','class':'note',text:'Digital drinks only. Tap for a brief ocean effect.'}));lounge.appendChild(h('button',{id:'drink-reset',type:'button',text:'Reset drink effect',hidden:'hidden',onclick:resetDrink}));
+  DRINKS.forEach(function(item){
+    var art=h('span',{'class':'drink-art','aria-hidden':'true',style:'--drink-color:'+item.color},[
+      h('span',{'class':'drink-straw'}),h('span',{'class':'drink-citrus'}),
+      h('span',{'class':'drink-glass'},[h('span',{'class':'drink-liquid'}),h('span',{'class':'drink-ice ice-one'}),h('span',{'class':'drink-ice ice-two'}),h('span',{'class':'drink-bubbles'}),h('span',{'class':'drink-shine'})]),
+      h('span',{'class':'drink-stem'}),h('span',{'class':'drink-base'})]);
+    var button=h('button',{type:'button','class':'digital-drink '+item.id,'aria-label':item.name+' — '+item.effect,'aria-pressed':'false',onclick:function(){sipDrink(item.id);}},[art,h('span',{'class':'drink-name',text:item.name}),h('small',{text:item.effect})]);drinks.appendChild(button);
+  });
+  lounge.appendChild(drinks);lounge.appendChild(h('p',{id:'drink-status',role:'status','class':'note',text:'Digital drinks only. Choose a drink for a brief effect.'}));lounge.appendChild(h('button',{id:'drink-reset',type:'button',text:'Reset drink effect',hidden:'hidden',onclick:resetDrink}));
   pageSubs.push(resetDrink);
   loungeArrival=false;
 }
