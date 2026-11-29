@@ -17,7 +17,7 @@ function app() {
   w.HTMLMediaElement.prototype.play = () => Promise.resolve();w.HTMLMediaElement.prototype.pause = () => {};w.HTMLMediaElement.prototype.load = () => {};
   w.URL.createObjectURL = () => 'blob:test';w.URL.revokeObjectURL = () => {};
   w.eval(classic.replace('\nroute();\n})();', `
-    window.testing={state:state,route:route,pDM:pDM,pStory:pStory,pCreator:pCreator,pAdmin:pAdmin,pMyRoom:pMyRoom,ensurePageData:ensurePageData,pHome:pHome,photoGrid:photoGrid,storyPics:storyPics,savedImage:savedImage,pictureElement:pictureElement,pAlerts:pAlerts,pCassie:pCassie,pArcade:pArcade,arcadeAdmin:arcadeAdmin,arcadeURL:arcadeURL,groupedAlerts:groupedAlerts,creatorLink:creatorLink,sponsorBanner:sponsorBanner,pRooms:pRooms,memberSafety:memberSafety,renderDM:renderDM,markConversationRead:markConversationRead,updateMessageBadge:updateMessageBadge,activeAnnouncements:activeAnnouncements,refresh:refresh,adminCommunity:adminCommunity,directoryMember:directoryMember,entranceDigest:entranceDigest,themeOf:themeOf,THEMES:THEMES,applySite:applySite,
+    window.testing={state:state,route:route,pDM:pDM,pStory:pStory,pCreator:pCreator,pAdmin:pAdmin,pMyRoom:pMyRoom,ensurePageData:ensurePageData,pHome:pHome,photoGrid:photoGrid,storyPics:storyPics,savedImage:savedImage,pictureElement:pictureElement,pAlerts:pAlerts,pCassie:pCassie,sipDrink:sipDrink,resetDrink:resetDrink,pageMusicAdmin:pageMusicAdmin,pArcade:pArcade,arcadeAdmin:arcadeAdmin,arcadeURL:arcadeURL,groupedAlerts:groupedAlerts,creatorLink:creatorLink,sponsorBanner:sponsorBanner,pRooms:pRooms,memberSafety:memberSafety,renderDM:renderDM,markConversationRead:markConversationRead,updateMessageBadge:updateMessageBadge,activeAnnouncements:activeAnnouncements,refresh:refresh,adminCommunity:adminCommunity,directoryMember:directoryMember,entranceDigest:entranceDigest,themeOf:themeOf,THEMES:THEMES,applySite:applySite,
       entranceReady:function(){entranceReady=true;},
       setup:function(user,admin,adapter){me=user;isAdmin=admin;db=adapter;assets={upload:async function(){return {url:'data:image/jpeg;base64,test'};}};},
       recipient:function(uid){dmWith=uid;},roleClass:roleClass};
@@ -130,7 +130,7 @@ test('tab keyboard navigation updates focus, selection and panel visibility',()=
 });
 test('admin tabs group all controls and keep feedback outside hidden panels',()=>{
   const a=app();a.api.setup({uid:'admin',email:'owner@example.com'},true,adapter);a.doc.querySelector('#view').innerHTML='';a.api.pAdmin();
-  assert.deepEqual(tabs(a.doc).map(t=>t.textContent),['Photos & comics','Appearance','Entrance','Announcements','Members & rooms','Safety & 18+','Login history','Donations','Backups','Arcade Games']);
+  assert.deepEqual(tabs(a.doc).map(t=>t.textContent),['Photos & comics','Appearance','Entrance','Announcements','Members & rooms','Safety & 18+','Login history','Donations','Backups','Arcade Games','Page music']);
   for(const [tab,label] of [['Photos & comics','Upload comic pages'],['Appearance','Save site effects'],['Entrance','Change entrance password'],['Announcements','Publish announcement'],['Members & rooms','Restore / add room'],['Safety & 18+','Block email'],['Donations','Save donation info']])assert.ok(panelFor(a.doc,tab).contains(button(a.doc,label)),label);
   const status=a.doc.querySelector('#admin-feedback');assert.equal(status.closest('[role=tabpanel]'),null);
   button(a.doc,'Entrance').click();const input=a.doc.querySelector('[aria-label="New entrance password"]');input.value='draft';
@@ -277,4 +277,16 @@ test('content subscriptions wait for the relevant route and are not duplicated',
 });
 test('entrance blue flames are decorative and reduced-motion safe; lounge fire uses captured audio',()=>{
   const a=app();assert.equal(a.doc.querySelectorAll('#gate .entrance-flames i').length,6);assert.equal(a.doc.querySelector('.entrance-flames').getAttribute('aria-hidden'),'true');const css=fs.readFileSync(require.resolve('../lounge.css'),'utf8');assert.match(css,/\.reduce-effects \.entrance-flames i\{animation:none/);assert.match(css,/\.lounge-route \.beat-particle.flame/);assert.match(html,/classList.contains\('lounge-route'\)\?'flames'/);a.close();
+});
+test('Sapphire Lounge retains old route but displays new name and themed digital drinks',()=>{
+  const a=app();a.doc.querySelector('#view').innerHTML='';a.api.pCassie();assert.equal(a.doc.querySelector('.cassie-lounge h2').textContent,"Sapphire's Lounge");assert.equal(a.doc.querySelectorAll('.digital-drink').length,2);assert.ok(a.doc.querySelector('[aria-label="Ocean Sapphire"]'));assert.ok(a.doc.querySelector('[aria-label="Midas Fizz"]'));assert.match(a.doc.querySelector('#nav a[href="#cassie"]').textContent,/Sapphire/);a.close();
+});
+test('digital drink can be reset immediately and reduced motion prevents screen distortion',()=>{
+  const a=app();a.doc.querySelector('#view').innerHTML='';a.api.pCassie();a.api.sipDrink('tide');assert.equal(a.doc.body.classList.contains('drink-tide'),false);assert.equal(a.doc.querySelector('#drink-reset').hidden,false);a.api.resetDrink();assert.equal(a.doc.querySelector('#drink-reset').hidden,true);assert.equal(a.doc.body.classList.contains('drink-fizz'),false);a.close();
+});
+test('page music links save by selected route and reject unsafe URLs',async()=>{
+  const a=app(),writes=[];a.api.setup({uid:'admin'},true,{...adapter,doc:path=>({set:async data=>writes.push({path,data})})});a.doc.querySelector('#view').innerHTML='';a.api.pAdmin();const page=a.doc.querySelector('[aria-label="Music page"]');assert.ok([...page.options].some(o=>o.textContent==="Sapphire's Lounge"));page.value='cassie';page.dispatchEvent(new a.w.Event('change'));a.doc.querySelector('[aria-label="Page music URL"]').value='javascript:bad';button(a.doc,'Save page audio link').click();await new Promise(r=>setImmediate(r));assert.equal(writes.length,0);a.doc.querySelector('[aria-label="Page music URL"]').value='https://example.com/song.mp3';button(a.doc,'Save page audio link').click();await new Promise(r=>setImmediate(r));assert.equal(writes[0].path,'settings/site');assert.equal(writes[0].data.pageMusic.cassie.url,'https://example.com/song.mp3');a.close();
+});
+test('page audio uploads reject oversized input without writing chunks',async()=>{
+  const a=app(),writes=[];a.api.setup({uid:'admin'},true,{...adapter,collection:n=>({doc:id=>({set:async d=>writes.push(d)})})});a.doc.querySelector('#view').innerHTML='';a.api.pAdmin();const file=a.doc.querySelector('[aria-label="Page music file"]');Object.defineProperty(file,'files',{value:[{size:3000001,type:'audio/mpeg'}]});button(a.doc,'Upload page audio').click();await new Promise(r=>setImmediate(r));assert.equal(writes.length,0);assert.match(a.doc.querySelector('#editor-admin-music-panel').textContent,/up to 3 MB/);a.close();
 });
